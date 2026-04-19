@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isEmailVerified() { return request.auth.token.email_verified == true; }
+
+    // --- User Rules ---
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) 
+        && incoming().uid == request.auth.uid
+        && incoming().role in ['patient', 'doctor']
+        && incoming().email is string && incoming().email.size() <= 256;
+      allow update: if isOwner(userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'fcmToken']);
+    }
+
+    // --- Hospital Rules ---
+    match /hospitals/{hospitalId} {
+      allow read: if true; // Public list
+      allow create: if isSignedIn(); // Allow authenticated users to seed data for now
+      allow update, delete: if false;
+    }
+
+    // --- Doctor Rules ---
+    match /doctors/{doctorId} {
+      allow read: if true;
+      allow create: if isSignedIn(); // Allow authenticated users to seed data
+      allow update: if false;
+    }
+
+    // --- Appointment Rules ---
+    match /appointments/{appointmentId} {
+      function isValidAppointment(data) {
+        return data.patientId == request.auth.uid
+          && data.doctorId is string && data.hospitalId is string
+          && data.date is string && data.date.size() <= 10
+          && data.time is string
+          && data.status in ['pending', 'confirmed', 'cancelled', 'completed']
+          && data.createdAt == request.time;
+      }
+
+      allow read: if isSignedIn() && (resource.data.patientId == request.auth.uid);
+      allow create: if isSignedIn() && isEmailVerified() && isValidAppointment(incoming());
+      allow update: if isSignedIn() && isOwner(existing().patientId)
+        && incoming().patientId == existing().patientId
+        && (
+          // Action: Cancel
+          (incoming().status == 'cancelled' && existing().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+        );
+    }
+
+    // --- Feedback Rules ---
+    match /feedback/{feedbackId} {
+       function isValidFeedback(data) {
+        return data.patientId == request.auth.uid
+          && data.appointmentId is string
+          && data.doctorId is string
+          && data.rating is number && data.rating >= 1 && data.rating <= 5
+          && data.comment is string && data.comment.size() <= 1000
+          && data.createdAt == request.time;
+      }
+      allow read: if true;
+      allow create: if isSignedIn() && isEmailVerified() && isValidFeedback(incoming())
+        // Relational Sync: Ensure the appointment exists and belongs to the user
+        && get(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.patientId == request.auth.uid;
+    }
+  }
+}

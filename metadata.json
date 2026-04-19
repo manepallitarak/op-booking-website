@@ -1,0 +1,6 @@
+{
+  "name": "Konaseema Medical Hub",
+  "description": "Hospital OP booking system for the Konaseema region (Rayulapalem and Rajahmundry) with appointment scheduling, AI chatbot, and doctor ratings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

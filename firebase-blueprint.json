@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["patient", "doctor", "admin"] },
+        "fcmToken": { "type": "string", "description": "Token for push notifications" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Hospital": {
+      "title": "Hospital",
+      "description": "Hospital details",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "location": { "type": "string" },
+        "address": { "type": "string" },
+        "contact": { "type": "string" },
+        "imageUrl": { "type": "string" }
+      },
+      "required": ["name", "location"]
+    },
+    "Doctor": {
+      "title": "Doctor",
+      "description": "Healthcare professional details",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "specialty": { "type": "string" },
+        "hospitalId": { "type": "string" },
+        "bio": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "availability": {
+          "type": "object",
+          "description": "Weekly schedule mapping days to time slots"
+        },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" }
+      },
+      "required": ["name", "specialty", "hospitalId"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "OP booking record",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "hospitalId": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "time": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "doctorId", "date", "time", "status"]
+    },
+    "Feedback": {
+      "title": "Feedback",
+      "description": "User review for a doctor",
+      "type": "object",
+      "properties": {
+        "appointmentId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appointmentId", "patientId", "doctorId", "rating"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "hospitals/{hospitalId}": {
+      "schema": "Hospital",
+      "description": "List of hospitals"
+    },
+    "doctors/{doctorId}": {
+      "schema": "Doctor",
+      "description": "Specific doctor details"
+    },
+    "appointments/{appointmentId}": {
+      "schema": "Appointment",
+      "description": "Patient appointments"
+    },
+    "feedback/{feedbackId}": {
+      "schema": "Feedback",
+      "description": "Doctor reviews"
+    }
+  }
+}
